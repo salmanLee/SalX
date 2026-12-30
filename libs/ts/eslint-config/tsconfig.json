@@ -1,0 +1,10 @@
+{
+  "extends": "@salx/tsconfig/base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["node"]
+  },
+  "include": ["src", "eslint.config.js"],
+  "exclude": ["node_modules"]
+}
