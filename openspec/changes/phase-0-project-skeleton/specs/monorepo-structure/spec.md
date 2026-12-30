@@ -9,7 +9,7 @@
 | `apps/worker` | Agent Worker（Python） | 可启动的骨架 + 健康检查端点 |
 | `apps/tools` | 工具服务（Python） | 可启动的骨架 + 健康检查端点 |
 | `apps/web` | Web 控制台（Next.js / TypeScript） | 可启动的骨架 + 服务健康状态页 |
-| `libs/python/platform-core` | Python 基础库：配置、日志、错误、请求 ID、健康检查 | 可被三个 Python 服务导入的包 |
+| `libs/python/salx-core` | Python 基础库：配置、日志、错误、请求 ID、健康检查 | 可被三个 Python 服务导入的包 |
 | `libs/ts/*` | TypeScript 基础库：共享 tsconfig、共享 ESLint 配置、API 类型 | 可被 Web 控制台引用的 workspace 包 |
 | `infra/compose` | Docker Compose 开发环境文件 | 开发环境定义 |
 | `infra/docker` | Dockerfile | api / worker / tools / web 四个镜像的构建文件 |
@@ -32,4 +32,4 @@
 
 #### Scenario: 服务之间无交叉引用
 - **WHEN** 在 `apps/api`、`apps/worker`、`apps/tools` 的源码中检索对另外两个服务包名的 import
-- **THEN** 检索结果为空；对 `platform_core` 的 import 仅出现在需要横切能力的位置
+- **THEN** 检索结果为空；对 `salx_core` 的 import 仅出现在需要横切能力的位置

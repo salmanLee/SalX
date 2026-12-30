@@ -60,11 +60,11 @@
 │   └── web/                  # Web 控制台（Next.js）
 ├── libs/
 │   ├── python/
-│   │   └── platform-core/    # 配置、日志、错误、请求 ID、健康检查
+│   │   └── salx-core/    # 配置、日志、错误、请求 ID、健康检查
 │   └── ts/
-│       ├── tsconfig/          # 共享 tsconfig（@platform/tsconfig）
-│       ├── eslint-config/    # 共享 ESLint flat config（@platform/eslint-config）
-│       └── api-types/         # API 类型与错误解析（@platform/api-types）
+│       ├── tsconfig/          # 共享 tsconfig（@salx/tsconfig）
+│       ├── eslint-config/    # 共享 ESLint flat config（@salx/eslint-config）
+│       └── api-types/         # API 类型与错误解析（@salx/api-types）
 ├── infra/
 │   ├── compose/               # docker-compose.dev.yml
 │   ├── docker/                # api / worker / tools / web 的 Dockerfile
@@ -81,13 +81,13 @@
 
 | 后续内容 | 落位 |
 |---|---|
-| 用户、组织、项目、API key 接口 | `apps/api/platform_api/` 下按领域分包 |
+| 用户、组织、项目、API key 接口 | `apps/api/salx_api/` 下按领域分包 |
 | 数据库模型与迁移 | 模型放 `apps/api`；迁移放 `apps/api/migrations`（阶段 1 首次建表时确定是否迁到 `libs/python`） |
-| Agent loop、模型调用、Temporal workflow / activity | `apps/worker/platform_worker/` |
-| 内部工具、MCP Server / Client | `apps/tools/platform_tools/` |
+| Agent loop、模型调用、Temporal workflow / activity | `apps/worker/salx_worker/` |
+| 内部工具、MCP Server / Client | `apps/tools/salx_tools/` |
 | 模型网关 | 阶段 2 时决定是 `apps/` 下新服务还是 `libs/python` 基础库（纯接口调用则进基础库） |
 | 控制台页面 | `apps/web/src/app/` |
-| 新的横切能力（审计、鉴权中间件、追踪埋点） | `libs/python/platform-core` |
+| 新的横切能力（审计、鉴权中间件、追踪埋点） | `libs/python/salx-core` |
 
 - **备选 1：Python 单包多入口（一个 `pyproject.toml`，多个 console script）。** 否决：镜像无法按服务裁剪依赖，服务间容易形成隐式耦合。
 - **备选 2：每个服务一个仓库。** 否决：横切约定的修改需要跨仓协调，阶段 0 正是要消除这种成本。
@@ -95,28 +95,30 @@
 
 ### D2. Python 工具链：3.12 + uv workspace + Ruff + mypy + pytest
 
-- **依赖管理：uv workspace。** 根 `pyproject.toml` 声明 `[tool.uv.workspace] members = ["apps/*", "libs/python/*"]`，全仓只有根目录一份 `uv.lock`。服务间通过 workspace 依赖互相引用（`platform-api` 依赖 `platform-core`）。
+- **依赖管理：uv workspace。** 根 `pyproject.toml` 声明 `[tool.uv.workspace] members = ["apps/*", "libs/python/*"]`，全仓只有根目录一份 `uv.lock`。服务间通过 workspace 依赖互相引用（`salx-api` 依赖 `salx-core`）。
 - **格式与 lint：Ruff。** 同时承担 `ruff format` 与 `ruff check`，一套配置避免 formatter 与 linter 规则冲突。规则集在默认规则上开启 `I`（import 排序）、`B`（bugbear）、`UP`（pyupgrade）。
 - **类型检查：mypy，`strict = true`。** 对第三方库缺失的类型桩按需加 `<pkg>-stubs` 或逐包 `ignore_missing_imports`。
 - **测试：pytest + pytest-cov**，异步测试通过 `pytest-asyncio` 的 auto 模式。
 - **备选：Poetry / pip-tools / PDM + Black + isort + Flake8 + pyright。** 否决：多个工具意味着多份配置；uv 单工具覆盖解析、锁定、虚拟环境与安装，且锁定速度快，适合 CI。
 
-包命名（分发名 / 导入名）：`platform-core` / `platform_core`、`platform-api` / `platform_api`、`platform-worker` / `platform_worker`、`platform-tools` / `platform_tools`。
+平台英文名为 SalX，全部命名以其为前缀：Python 包 `salx-*` / `salx_*`、TypeScript 包 `@salx/*`、环境变量前缀 `SALX_`、镜像名 `salx-*`、Compose 项目名 `salx`。
+
+包命名（分发名 / 导入名）：`salx-core` / `salx_core`、`salx-api` / `salx_api`、`salx-worker` / `salx_worker`、`salx-tools` / `salx_tools`。
 
 ### D3. TypeScript 工具链：Node 22 LTS + pnpm workspace + Prettier + ESLint + tsc + Vitest
 
 - **依赖管理：pnpm workspace。** `pnpm-workspace.yaml` 包含 `apps/web` 与 `libs/ts/*`，全仓一份 `pnpm-lock.yaml`。根 `package.json` 只声明 `packageManager` 与聚合脚本（`pnpm -r lint` 等），不引入业务依赖。
-- **共享配置放进 `libs/ts` 的 workspace 包**（`@platform/tsconfig`、`@platform/eslint-config`），各包通过 `extends` 引用，规则只有一份。
+- **共享配置放进 `libs/ts` 的 workspace 包**（`@salx/tsconfig`、`@salx/eslint-config`），各包通过 `extends` 引用，规则只有一份。
 - **不用 Turborepo / Nx。** 当前只有 4 个 TS 包，`pnpm -r` 足够；待包数量或构建时间成为问题时再引入。
 - **备选：Biome（格式 + lint 一体）。** 否决：与 Next.js / React 插件生态的兼容度不如 ESLint 成熟；后续引入会同时改动全部配置。
 - **备选：npm / yarn / bun。** 否决：pnpm 的严格 node_modules 结构能阻止包之间的越权引用，与"服务间不交叉引用"的约束一致。
 
-### D4. 横切能力集中在 `platform-core`，服务只负责组装
+### D4. 横切能力集中在 `salx-core`，服务只负责组装
 
 三个 Python 服务的应用入口统一由基础库的工厂函数创建，避免各服务各写一套中间件：
 
 ```python
-# platform_core/service.py
+# salx_core/service.py
 def create_app(*, settings: Settings, service_name: str, readiness_checks: dict[str, ReadinessCheck]) -> FastAPI
 ```
 
@@ -124,12 +126,12 @@ def create_app(*, settings: Settings, service_name: str, readiness_checks: dict[
 
 | 能力 | 实现 |
 |---|---|
-| 配置 | `platform_core.config`：加载、校验、`check-config` 命令 |
-| 日志 | `platform_core.logging`：基于标准库 `logging` 的 JSON / plain 格式化器，通过 `dictConfig` 同时接管应用与 uvicorn 的 logger |
-| 请求 ID | `platform_core.request_context`：中间件 + `contextvars`，日志过滤器自动附加 `request_id` |
+| 配置 | `salx_core.config`：加载、校验、`check-config` 命令 |
+| 日志 | `salx_core.logging`：基于标准库 `logging` 的 JSON / plain 格式化器，通过 `dictConfig` 同时接管应用与 uvicorn 的 logger |
+| 请求 ID | `salx_core.request_context`：中间件 + `contextvars`，日志过滤器自动附加 `request_id` |
 | 请求日志 | 中间件记录 `method`、`path`、`status_code`、`duration_ms`、`request_id` |
-| 错误处理 | `platform_core.errors`：`PlatformError` 异常、`ErrorCode` 枚举、FastAPI 异常处理器 |
-| 健康检查 | `platform_core.health`：`/healthz`、`/readyz` 路由与检查项注册 |
+| 错误处理 | `salx_core.errors`：`SalxError` 异常、`ErrorCode` 枚举、FastAPI 异常处理器 |
+| 健康检查 | `salx_core.health`：`/healthz`、`/readyz` 路由与检查项注册 |
 
 `worker` 与 `tools` 的 `main` 在阶段 0 只启动健康检查 HTTP 服务并等待 `SIGTERM` 后优雅退出，不包含业务循环。
 
@@ -149,13 +151,13 @@ http:
 | 层 | 来源 | 说明 |
 |---|---|---|
 | 1 | 代码默认值 | 只允许非敏感的安全默认值 |
-| 2 | `config/environments/<env>.yaml` | 由 `PLATFORM_ENV` 选择，提交到版本库 |
-| 3 | 环境变量 `PLATFORM_*` | 嵌套用 `__`，如 `PLATFORM_LOG__LEVEL` |
+| 2 | `config/environments/<env>.yaml` | 由 `SALX_ENV` 选择，提交到版本库 |
+| 3 | 环境变量 `SALX_*` | 嵌套用 `__`，如 `SALX_LOG__LEVEL` |
 | 4 | `<变量名>_FILE` | 只用于密钥字段，读取文件内容并去除首尾空白 |
 
 - 实现基于 `pydantic-settings`，密钥字段使用 `SecretStr`。
 - 校验失败时一次性收集全部字段错误再抛出，错误信息给出字段路径。
-- `check-config` 是 `platform-core` 提供的命令行入口（`uv run platform-core check-config`），输出掩码后的 JSON。
+- `check-config` 是 `salx-core` 提供的命令行入口（`uv run salx-core check-config`），输出掩码后的 JSON。
 - `.env` 只在 `dev` 环境由应用加载，用于本地开发便利；`test` / `prod` 不读取任何 env 文件。
 - `log.format=plain` 仅 `dev` 生效，由 `model_validator` 强制。
 - **备选 1：全部配置走环境变量。** 否决：非密钥配置会散落在部署平台，难以在版本库中追溯。
@@ -197,7 +199,7 @@ http:
 |---|---|
 | `python-check` | `uv sync --frozen` → `ruff format --check` → `ruff check` → `mypy` → `pytest` |
 | `web-check` | `pnpm install --frozen-lockfile` → `lint` → `format:check` → `typecheck` → `test` |
-| `config-check` | 对 dev / test / prod 执行 `platform-core check-config` |
+| `config-check` | 对 dev / test / prod 执行 `salx-core check-config` |
 | `migration-check` | 启动 PostgreSQL 服务容器 → `alembic upgrade head` → `alembic heads`（恰一个）→ `alembic check` → `alembic downgrade base` |
 | `image-build` | 构建四个镜像 + `docker compose config -q` |
 
@@ -208,7 +210,7 @@ http:
 
 ### D9. Alembic 放在 `apps/api`，阶段 0 只搭框架
 
-`apps/api/migrations/` 包含 `env.py`、`script.py.mako` 与空的 `versions/`。迁移检查作业在空 `versions/` 下的断言是"`alembic heads` 无输出、upgrade / downgrade 均成功"，阶段 1 写入首个迁移后自动变为"恰有一个头"。迁移运行环境 `env.py` 的 `url` 取自 `platform_core` 的配置，保证 CI 与服务使用同一份配置来源。
+`apps/api/migrations/` 包含 `env.py`、`script.py.mako` 与空的 `versions/`。迁移检查作业在空 `versions/` 下的断言是"`alembic heads` 无输出、upgrade / downgrade 均成功"，阶段 1 写入首个迁移后自动变为"恰有一个头"。迁移运行环境 `env.py` 的 `url` 取自 `salx_core` 的配置，保证 CI 与服务使用同一份配置来源。
 
 ### D10. `Makefile` 作为统一入口
 
@@ -227,8 +229,8 @@ http:
 - **[Compose 服务数量多，对内存与首次拉取时间不友好]** → 镜像选用 alpine / 精简版本；README 列出最低资源建议（8 GB 内存）并说明首次启动耗时；观测组件的配置集中在 `infra/observability`，便于整体替换。
 - **[观测组件已部署但应用阶段 0 不产生遥测数据]** → 这是刻意的取舍：提前把组件跑起来可以在阶段 7 之前验证版本兼容与配置正确性；README 中注明阶段 0 的面板无数据属正常现象。
 - **[Temporal、MinIO、Collector 等镜像版本随时间变化]** → 全部固定版本号；升级作为一个独立的小 change 处理并通过 CI 验证。
-- **[三份实现漂移（错误格式、日志、健康检查）]** → 全部收敛到 `platform-core`，spec 中以"三个服务响应一致"的场景做回归。
-- **[配置分层规则被绕过（直接读 `os.environ`）]** → lint 规则禁止在 `platform_core.config` 之外直接访问 `os.environ` / `os.getenv`。
+- **[三份实现漂移（错误格式、日志、健康检查）]** → 全部收敛到 `salx-core`，spec 中以"三个服务响应一致"的场景做回归。
+- **[配置分层规则被绕过（直接读 `os.environ`）]** → lint 规则禁止在 `salx_core.config` 之外直接访问 `os.environ` / `os.getenv`。
 - **[mypy strict 在早期拖慢开发]** → 对确实无法满足 strict 的第三方交互点使用精确到行的 `type: ignore`，并在 PR 中说明，不整体关闭 strict。
 - **[CI 与本地环境不一致]** → CI 的每一步都调用与 `make` 目标相同的命令，Dockerfile 与 CI 使用相同的 Python / Node 版本文件。
 - **[手工维护 TypeScript API 类型会与后端漂移]** → 阶段 0 的契约只有健康检查与错误结构两种，用单元测试锁定字段集合；阶段 11 做类型化客户端时改为从 OpenAPI 生成。
@@ -243,9 +245,9 @@ http:
 
 ## Open Questions
 
-以下为实施时需要确认的事项，不阻塞 change 的评审；确认结果写入对应实现，不改变 spec：
+以下事项已由需求方确认，实施时直接采用，不再询问：
 
 1. **镜像版本号：** 上表中标注"固定版本"的镜像（Temporal、Temporal UI、MinIO、Collector、Prometheus、Grafana、Loki、Tempo）在实施时核对可拉取的最新稳定版本并写死，其中 Temporal UI 必须与 Temporal Server 版本匹配。
-2. **包命名：** `platform-*` 为暂定名。若平台有正式英文名，在实施前统一替换，避免后续重命名波及镜像名与数据库 schema。
-3. **CI 平台：** 按选型清单假定为 GitHub Actions。若代码实际托管在其他平台，作业定义需要改写，但执行命令与 `make` 目标保持不变。
+2. **命名：** 平台英文名为 SalX，全部命名以其为前缀（见 D2）。
+3. **CI 平台：** 使用 GitHub Actions。远程仓库由需求方创建；在远程仓库就绪之前，9.7 与 10.3 保持未完成。
 4. **应用宿主机端口：** 8000 / 8001 / 8002 / 3000 为默认值，均可通过配置覆盖；若与开发者本机已有服务冲突，只改 `.env`。

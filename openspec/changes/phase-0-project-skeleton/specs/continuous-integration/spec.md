@@ -33,11 +33,11 @@ CI SHALL 包含数据库迁移检查作业：启动临时 PostgreSQL 服务后�
 - **THEN** 数据库迁移检查作业失败
 
 ### Requirement: 配置检查作业
-CI SHALL 包含配置检查作业，对 `dev`、`test`、`prod` 三个环境分别执行 `platform-core check-config`，全部通过时作业成功；其中 `test` 与 `prod` 环境的密钥由 CI 环境变量提供占位值。
+CI SHALL 包含配置检查作业，对 `dev`、`test`、`prod` 三个环境分别执行 `salx-core check-config`，全部通过时作业成功；其中 `test` 与 `prod` 环境的密钥由 CI 环境变量提供占位值。
 
 #### Scenario: 三环境配置全部通过校验
 - **WHEN** 配置检查作业执行
-- **THEN** 三个环境的 `platform-core check-config` 退出码均为 0
+- **THEN** 三个环境的 `salx-core check-config` 退出码均为 0
 
 ### Requirement: 镜像构建作业
 CI SHALL 包含镜像构建作业，分别构建 `api`、`worker`、`tools`、`web` 四个镜像（Dockerfile 位于 `infra/docker/`），并执行 `docker compose config -q` 校验 Compose 文件语法。阶段 0 的 CI SHALL NOT 推送镜像或执行部署。
