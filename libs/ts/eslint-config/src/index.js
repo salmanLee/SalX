@@ -6,12 +6,7 @@ import tseslint from "typescript-eslint";
 export default defineConfig(
   {
     name: "salx/ignores",
-    ignores: [
-      "**/node_modules/**",
-      "**/.next/**",
-      "**/dist/**",
-      "**/coverage/**",
-    ],
+    ignores: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/coverage/**"],
   },
   eslint.configs.recommended,
   tseslint.configs.recommended,

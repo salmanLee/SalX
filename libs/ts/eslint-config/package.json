@@ -17,16 +17,21 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "devDependencies": {
-    "@eslint/js": "^9.17.0",
-    "eslint": "^9.17.9",
-    "eslint-config-prettier": "^9.1.0",
-    "prettier": "^3.4.2",
-    "typescript": "^5.7.2",
-    "typescript-eslint": "^8.18.0",
-    "vitest": "^3.0.0"
+  "dependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint-config-next": "^16.5.3",
+    "eslint-config-prettier": "^10.0.0",
+    "typescript-eslint": "^8.79.0"
   },
   "peerDependencies": {
-    "eslint": "^9"
+    "eslint": "^10"
+  },
+  "devDependencies": {
+    "@salx/tsconfig": "workspace:*",
+    "@types/node": "^22.10.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
   }
 }
